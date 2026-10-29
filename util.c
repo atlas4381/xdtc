@@ -435,7 +435,7 @@ void utilfdt_print_data(const char *data, int len)
 
 void NORETURN util_version(void)
 {
-	printf("Version: %s\n", DTC_VERSION);
+	fprintf(stderr, "Version: %s\n", DTC_VERSION);
 	exit(0);
 }
 
@@ -444,7 +444,7 @@ void NORETURN util_usage(const char *errmsg, const char *synopsis,
 			 struct option const long_opts[],
 			 const char * const opts_help[])
 {
-	FILE *fp = errmsg ? stderr : stdout;
+	FILE *fp = stderr;
 	const char a_arg[] = "<arg>";
 	size_t a_arg_len = strlen(a_arg) + 1;
 	size_t i;

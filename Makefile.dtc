@@ -5,6 +5,7 @@
 # be easily embeddable into other systems of Makefiles.
 #
 DTC_SRCS = \
+	appletree.c \
 	checks.c \
 	data.c \
 	dtc.c \

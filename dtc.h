@@ -34,6 +34,7 @@
 /*
  * Command line options
  */
+extern bool apple_tree;
 extern int quiet;		/* Level of quietness */
 extern unsigned int reservenum;	/* Number of memory reservation slots */
 extern int minsize;		/* Minimum blob size */
@@ -347,6 +348,8 @@ void process_checks(bool force, struct dt_info *dti);
 
 /* Flattened trees */
 
+struct dt_info *dt_from_adt(const char *fname);
+void dt_to_adt(FILE *f, struct dt_info *dti);
 void dt_to_blob(FILE *f, struct dt_info *dti, int version);
 void dt_to_asm(FILE *f, struct dt_info *dti, int version);
 

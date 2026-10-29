@@ -11,6 +11,7 @@
 /*
  * Command line options
  */
+bool apple_tree;
 int quiet;		/* Level of quietness */
 unsigned int reservenum;/* Number of memory reservation slots */
 int minsize;		/* Minimum blob size */
@@ -46,7 +47,7 @@ static void fill_fullpaths(struct node *tree, const char *prefix)
 }
 
 /* Usage related data. */
-static const char usage_synopsis[] = "dtc [options] <input file>";
+static const char usage_synopsis[] = "xdtc [options] <input file>";
 static const char usage_short_opts[] = "qI:O:o:V:d:R:S:p:a:fb:i:H:sW:E:@LAThv";
 static struct option const usage_long_opts[] = {
 	{"quiet",            no_argument, NULL, 'q'},
@@ -77,6 +78,8 @@ static struct option const usage_long_opts[] = {
 static const char * const usage_opts_help[] = {
 	"\n\tQuiet: -q suppress warnings, -qq errors, -qqq all",
 	"\n\tInput formats are:\n"
+	 "\t\txdts - Apple device tree source text\n"
+	 "\t\tadt - Apple device tree blob\n"
 	 "\t\tdts - device tree source text\n"
 	 "\t\tdtb - device tree blob\n"
 	 "\t\tfs  - /proc/device-tree style directory",
@@ -87,7 +90,9 @@ static const char * const usage_opts_help[] = {
 #ifndef NO_YAML
 	 "\t\tyaml - device tree encoded as YAML\n"
 #endif
-	 "\t\tasm - assembler source",
+	 "\t\tasm - assembler source\n"
+	 "\t\txdts - Apple device tree source text\n"
+	 "\t\tadt - Apple device tree blob",
 	"\n\tBlob version to produce, defaults to "stringify(DEFAULT_FDT_VERSION)" (for dtb and asm output)",
 	"\n\tOutput dependency file",
 	"\n\tMake space for <number> reserve map entries (for dtb and asm output)",
@@ -120,6 +125,10 @@ static const char *guess_type_by_name(const char *fname, const char *fallback)
 	s = strrchr(fname, '.');
 	if (s == NULL)
 		return fallback;
+	if (!strcasecmp(s, ".xdts"))
+		return "xdts";
+	if (!strcasecmp(s, ".adt"))
+		return "adt";
 	if (!strcasecmp(s, ".dts"))
 		return "dts";
 	if (!strcasecmp(s, ".yaml"))
@@ -299,15 +308,26 @@ int main(int argc, char *argv[])
 	if (outform == NULL) {
 		outform = guess_type_by_name(outname, NULL);
 		if (outform == NULL) {
-			if (streq(inform, "dts"))
+			if (streq(inform, "xdts"))
+				outform = "adt";
+			else if (streq(inform, "adt"))
+				outform = "xdts";
+			else if (streq(inform, "dts"))
 				outform = "dtb";
 			else
 				outform = "dts";
 		}
 	}
-	if (annotate && (!streq(inform, "dts") || !streq(outform, "dts")))
-		die("--annotate requires -I dts -O dts\n");
-	if (streq(inform, "dts"))
+	if (annotate && ((!streq(inform, "dts") && !streq(inform, "xdts")) ||
+			 (!streq(outform, "dts") && !streq(outform, "xdts"))))
+		die("--annotate requires source input and output\n");
+	apple_tree = streq(inform, "xdts") || streq(inform, "adt") ||
+		streq(outform, "adt") || streq(outform, "xdts");
+	if (streq(outform, "adt") && !streq(inform, "xdts") && !streq(inform, "dts") && !streq(inform, "adt"))
+		die("ADT output requires typed source or ADT input\n");
+	if (streq(inform, "adt"))
+		dti = dt_from_adt(arg);
+	else if (streq(inform, "dts") || streq(inform, "xdts"))
 		dti = dt_from_source(arg);
 	else if (streq(inform, "fs"))
 		dti = dt_from_fs(arg);
@@ -358,11 +378,13 @@ int main(int argc, char *argv[])
 			    outname, strerror(errno));
 	}
 
-	if (streq(outform, "dts")) {
+	if (streq(outform, "adt")) {
+		dt_to_adt(outf, dti);
+	} else if (streq(outform, "dts") || streq(outform, "xdts")) {
 		dt_to_source(outf, dti);
 #ifndef NO_YAML
 	} else if (streq(outform, "yaml")) {
-		if (!streq(inform, "dts"))
+		if (!streq(inform, "dts") && !streq(inform, "xdts"))
 			die("YAML output format requires dts input format\n");
 		dt_to_yaml(outf, dti);
 #endif
@@ -376,5 +398,7 @@ int main(int argc, char *argv[])
 		die("Unknown output format \"%s\"\n", outform);
 	}
 
+	if (fclose(outf))
+		die("Error writing output: %s\n", strerror(errno));
 	exit(0);
 }

@@ -571,6 +571,9 @@ static void check_name_properties(struct check *c, struct dt_info *dti,
 {
 	struct property **pp, *prop = NULL;
 
+	if (apple_tree)
+		return;
+
 	for (pp = &node->proplist; *pp; pp = &((*pp)->next))
 		if (streq((*pp)->name, "name")) {
 			prop = *pp;
